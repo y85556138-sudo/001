@@ -1,190 +1,111 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <title>ECHOFOLD / 回响折叠</title>
-  <style>
-    :root { --ink:#e8fff7; --cyan:#67f5d1; --violet:#9d87ff; --orange:#ffb45c; --red:#ff5c7a; }
-    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#09091a; color:var(--ink); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
-    body::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:20; background:radial-gradient(circle at center, transparent 45%, rgba(4,4,18,.48) 100%); }
-    canvas { display:block; width:100%; height:100%; touch-action:none; }
-    #ui { position:fixed; inset:0; z-index:10; pointer-events:none; }
-    #hud { position:absolute; left:18px; right:18px; top:16px; display:flex; justify-content:space-between; align-items:flex-start; }
-    .label { color:#8797b3; font-size:10px; letter-spacing:.22em; text-transform:uppercase; }
-    .value { font-size:18px; margin-top:5px; text-shadow:0 0 18px currentColor; }
-    #energy { width:170px; height:4px; margin-top:10px; background:rgba(255,255,255,.08); }
-    #energyFill { width:100%; height:100%; background:linear-gradient(90deg,var(--violet),var(--cyan)); box-shadow:0 0 12px var(--cyan); }
-    #combo { color:var(--orange); text-align:right; }
-    #phase { position:absolute; left:50%; top:18%; transform:translateX(-50%); text-align:center; opacity:0; transition:opacity .3s; }
-    #phase strong { display:block; font-size:28px; letter-spacing:.12em; }
-    #phase span { display:block; margin-top:8px; color:#aab7cb; font-size:11px; }
-    #tip { position:absolute; left:50%; bottom:34px; transform:translateX(-50%); width:min(420px,calc(100% - 40px)); text-align:center; color:#bac8d8; font-size:11px; line-height:1.7; }
-    #menu { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; pointer-events:auto; background:rgba(7,7,24,.28); backdrop-filter:blur(3px); }
-    #menu.hidden { display:none; }
-    .kicker { color:var(--cyan); font-size:10px; letter-spacing:.38em; margin-bottom:18px; }
-    h1 { margin:0; font-size:clamp(42px,9vw,84px); line-height:.86; letter-spacing:-.08em; }
-    h1 em { display:block; margin-top:14px; color:var(--violet); font-size:.34em; letter-spacing:.28em; font-style:normal; }
-    #tagline { max-width:480px; margin:24px 20px 28px; color:#aeb8ce; font-size:12px; line-height:1.9; }
-    button { pointer-events:auto; border:1px solid rgba(103,245,209,.55); background:rgba(103,245,209,.08); color:var(--ink); font:700 12px ui-monospace,monospace; letter-spacing:.18em; padding:15px 24px; cursor:pointer; box-shadow:0 0 24px rgba(103,245,209,.08); }
-    button:active { transform:scale(.97); background:rgba(103,245,209,.18); }
-    #controls { margin-top:18px; color:#77829e; font-size:10px; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ECHOFOLD · 回响折叠</title>
+<style>
+:root{color-scheme:dark;--cyan:#67f5d1;--violet:#9d87ff;--red:#ff5c7a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#09091a;color:#eafff7;font-family:ui-monospace,Menlo,monospace}canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;z-index:5;left:18px;right:18px;top:16px;display:flex;justify-content:space-between;pointer-events:none}.small{color:#8797b3;font-size:10px;letter-spacing:.2em}.num{font-size:20px;margin-top:5px;color:var(--cyan)}#combo{text-align:right;color:#ffb45c}
+#menu{position:fixed;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;background:rgba(7,7,24,.72);backdrop-filter:blur(5px)}#menu.off{display:none}h1{margin:0;font-size:clamp(42px,10vw,82px);letter-spacing:-.08em}h1 span{display:block;margin-top:12px;color:var(--violet);font-size:.34em;letter-spacing:.25em}.lead{max-width:520px;margin:24px 24px 28px;color:#b8c3d5;font-size:12px;line-height:1.9}button{border:1px solid rgba(103,245,209,.6);background:rgba(103,245,209,.09);color:#eafff7;padding:15px 26px;font:700 12px ui-monospace,monospace;letter-spacing:.16em}button:active{transform:scale(.97)}#hint{position:fixed;z-index:5;bottom:24px;width:100%;text-align:center;color:#8995ac;font-size:10px;pointer-events:none}
+</style>
 </head>
 <body>
-  <canvas id="game"></canvas>
-  <div id="ui">
-    <div id="hud">
-      <div><div class="label">Echo integrity</div><div class="value" id="score">0000</div><div id="energy"><div id="energyFill"></div></div></div>
-      <div id="combo"><div class="label">Memory chain</div><div class="value" id="chain">×1</div></div>
-    </div>
-    <div id="phase"><strong id="phaseTitle">FOLD</strong><span id="phaseText">时空回响已连接</span></div>
-    <div id="tip">移动收集光种 · 长按或空格释放回响脉冲 · 脉冲可以折叠敌人的追踪路径</div>
-    <div id="menu">
-      <div class="kicker">A TEMPORAL ARCADE EXPERIMENT</div>
-      <h1>ECHOFOLD<em>回响折叠</em></h1>
-      <p id="tagline">你不是躲避黑暗，而是在制造过去的镜像。每一道回响都会改变敌人看到的世界。</p>
-      <button id="start">进入折叠空间</button>
-      <div id="controls">WASD / 方向键移动　·　空格或长按释放脉冲　·　触屏拖动移动</div>
-    </div>
-  </div>
+<canvas id="game"></canvas>
+<div id="hud"><div><div class="small">ECHO INTEGRITY</div><div class="num" id="score">0000</div></div><div id="combo"><div class="small">MEMORY CHAIN</div><div class="num" id="chain">×1.0</div></div></div>
+<div id="menu"><h1>ECHOFOLD<span>回响折叠</span></h1><p class="lead">敌人追踪的不是你现在的位置，而是你留下的回响。释放脉冲折叠它们的追踪路径，在黑暗中织出生路。</p><button id="start">进入折叠空间</button></div>
+<div id="hint">WASD / 方向键移动 · 空格释放脉冲 · 触屏拖动</div>
 <script>
+(()=>{'use strict';
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-let W,H,DPR,loopId,running=false,last=0,time=0,screenShake=0;
-const ui={score:document.getElementById('score'),chain:document.getElementById('chain'),energy:document.getElementById('energyFill'),phase:document.getElementById('phase'),phaseTitle:document.getElementById('phaseTitle'),phaseText:document.getElementById('phaseText'),menu:document.getElementById('menu')};
-let state,player,entities,particles,ripples,echoes,keys={},touch={active:false,x:0,y:0},hold=false;
+const menu=document.getElementById('menu'),startBtn=document.getElementById('start'),scoreEl=document.getElementById('score'),chainEl=document.getElementById('chain');
+let W=0,H=0,Dpr=1,run=false,last=0,time=0,raf=0;
+let player, enemies, echoes, ripples, sparks, keys, pointer, score, chain, energy, level, spawn;
 
-function resize(){ DPR=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight; canvas.width=W*DPR; canvas.height=H*DPR; canvas.style.width=W+'px'; canvas.style.height=H+'px'; ctx.setTransform(DPR,0,0,DPR,0,0); }
-addEventListener('resize',resize); resize();
+function resize(){Dpr=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*Dpr;canvas.height=H*Dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(Dpr,0,0,Dpr,0,0)}
+addEventListener('resize',resize);resize();
+function rand(a,b){return a+Math.random*(b-a)}
+function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 
-function rnd(a,b){return a+Math.random*(b-a)}
-function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
-
-function start(){
-  state={score:0,chain:1,energy:100,over:false,spawn:0,level:1};
-  player={x:W/2,y:H*.62,vx:0,vy:0,r:9,angle:0};
-  entities=[]; particles=[]; ripples=[]; echoes=[]; hold=false;
-  ui.menu.classList.add('hidden'); running=true; last=performance.now();
-  for(let i=0;i<18;i++) particles.push(makeParticle(Math.random*W,Math.random*H,true));
-  cancelAnimationFrame(loopId); loop(last);
+function reset(){
+  player={x:W/2,y:H*.62,vx:0,vy:0,r:9,a:0};
+  enemies=[];echoes=[];ripples=[];sparks=[];keys={};pointer={active:false,x:W/2,y:H/2};
+  score=0;chain=1;energy=100;level=1;spawn=30;run=true;time=0;last=performance.now();
+  menu.classList.add('off');cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
 }
 
-function makeParticle(x,y,ambient=false){return{x,y,vx:rnd(-.08,.08),vy:rnd(-.08,.08),r:rnd(.3,1.5),life:rnd(50,180),max:180,a:ambient};}
-
-function spawnEntity(){
-  const side=Math.floor(Math.random*4),m=70;
-  let x,y;
-  if(side===0){x=rnd(m,W-m);y=-m}else if(side===1){x=W+m;y=rnd(m,H-m)}else if(side===2){x=rnd(m,W-m);y=H+m}else{x=-m;y=rnd(m,H-m)}
-  const roll=Math.random(),kind=roll<.72?'hunter':roll<.93?'weaver':'ghost';
-  entities.push({x,y,vx:0,vy:0,r:kind==='ghost'?12:kind==='weaver'?9:10,kind,stun:0,phase:rnd(0,Math.PI*2},health:kind==='ghost'?2:1,trail:[]);
+function spawnEnemy(){
+  let x,y,m=70,side=Math.floor(Math.random*4);
+  if(side===0){x=rand(m,W-m);y=-m}else if(side===1){x=W+m;y=rand(m,H-m)}else if(side===2){x=rand(m,W-m);y=H+m}else{x=-m;y=rand(m,H-m)}
+  const r=Math.random(),kind=r<.68?'hunter':r<.88?'weaver':'ghost';
+  enemies.push({x,y,vx:0,vy:0,r:kind==='ghost'?12:10,kind,stun:0,phase:rand(0,Math.PI*2),trail:[]});
 }
 
 function pulse(){
-  if(!running||hold||state.energy<20)return;
-  hold=true; state.energy-=20;
-  ripples.push({x:player.x,y:player.y,r:8,max:185,life:1});
-  echoes.push({x:player.x,y:player.y,life:90,max:90,angle:player.angle});
-  screenShake=8;
-  for(let i=0;i<28;i++){
-    const a=Math.PI*2*i/28;
-    particles.push({x:player.x,y:player.y,vx:Math.cos(a)*rnd(1.5,4),vy:Math.sin(a)*rnd(1.5,4),r:rnd(.8,2.2),life:45,max:45,a:false});
-  }
+  if(!run||energy<18)return;
+  energy-=18;ripples.push({x:player.x,y:player.y,r:8,life:1});echoes.push({x:player.x,y:player.y,a:player.a,life:100});
+  for(let i=0;i<24;i++){const a=i*Math.PI*2/24;sparks.push({x:player.x,y:player.y,vx:Math.cos(a)*rand(1.5,4),vy:Math.sin(a)*rand(1.5,4),r:rand(.7,2),life:rand(25,50)})}
 }
 
-function release(){hold=false}
+function endGame(){run=false;menu.classList.remove('off');menu.querySelector('h1').innerHTML='SIGNAL LOST<span>最终完整度 '+Math.floor(score)+'</span>';startBtn.textContent='再次折叠'}
 
 function loop(now){
-  if(!running)return;
-  const dt=Math.min(2,(now-last)/16.667||1); last=now; time+=dt;
-  update(dt); draw(); loopId=requestAnimationFrame(loop);
+  if(!run)return;
+  const dt=Math.min(2,(now-last)/16.667||1);last=now;time+=dt;
+  update(dt);draw();raf=requestAnimationFrame(loop);
 }
 
 function update(dt){
-  state.spawn-=dt;
-  if(state.spawn<=0){spawnEntity(); state.spawn=Math.max(38,105-state.level*6)*rnd(.75,1.25)}
-  if(time%900<dt) state.level++;
-
+  spawn-=dt;if(spawn<=0){spawnEnemy();level=1+Math.floor(time/900);spawn=Math.max(32,110-level*7)*rand(.75,1.25)}
   let ax=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
   let ay=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0);
-  if(touch.active){ax=(touch.x-W/2)/(W*.24);ay=(touch.y-H/2)/(H*.24)}
-  const len=Math.hypot(ax,ay); if(len>1){ax/=len;ay/=len}
-  player.vx+=(ax*.62-player.vx*.72)*dt*.58; player.vy+=(ay*.62-player.vy*.72)*dt*.58;
-  player.x+=player.vx*dt*5.2; player.y+=player.vy*dt*5.2;
-  player.x=Math.max(25,Math.min(W-25,player.x)); player.y=Math.max(75,Math.min(H-25,player.y));
-  if(Math.hypot(player.vx,player.vy)>.08)player.angle=Math.atan2(player.vy,player.vx);
+  if(pointer.active){ax=(pointer.x-W/2)/(W*.22);ay=(pointer.y-H/2)/(H*.22);const len=Math.hypot(ax,ay);if(len>1){ax/=len;ay/=len}}
+  player.vx+=(ax*.62-player.vx*.68)*dt*.62;player.vy+=(ay*.62-player.vy*.68)*dt*.62;
+  player.x+=player.vx*dt*5;player.y+=player.vy*dt*5;
+  player.x=Math.max(20,Math.min(W-20,player.x));player.y=Math.max(70,Math.min(H-20,player.y));
+  if(Math.hypot(player.vx,player.vy)>.08)player.a=Math.atan2(player.vy,player.vx);
+  energy=Math.min(100,energy+.10*dt);
 
-  state.energy=Math.min(100,state.energy+.105*dt);
-  ripples.forEach(r=>{r.r+=(r.max-r.r)*.16*dt;r.life*=.94}); ripples=ripples.filter(r=>r.life>.018);
-  echoes.forEach(e=>e.life-=dt); echoes=echoes.filter(e=>e.life>0);
+  ripples.forEach(r=>{r.r+=(190-r.r)*.15*dt;r.life*=.94});ripples=ripples.filter(r=>r.life>.02);
+  echoes.forEach(e=>e.life-=dt);echoes=echoes.filter(e=>e.life>0);
 
-  for(let i=entities.length-1;i>=0;i--){
-    const e=entities[i]; e.phase+=.06*dt;
-    if(e.stun>0)e.stun-=dt;
+  enemies.forEach((e,i)=>{
+    e.phase+=.055*dt;if(e.stun>0)e.stun-=dt;
     let tx=player.x,ty=player.y;
-    // Echoes refract pursuit: hunters sometimes chase a past position instead of the player.
-    if(echoes.length&&e.kind==='hunter'&&Math.sin(e.phase+.2)>-.2){const ec=echoes[(i+state.level)%echoes.length];tx=ec.x;ty=ec.y}
-    if(e.kind==='weaver'){tx=player.x+Math.cos(e.phase*1.7)*95;ty=player.y+Math.sin(e.phase*1.7)*95}
-    if(e.kind==='ghost'){tx=player.x-Math.cos(e.phase)*130;ty=player.y-Math.sin(e.phase)*130}
-    const a=Math.atan2(ty-e.y,tx-e.x),speed=e.kind==='ghost'?.52:e.kind==='weaver'.58:.72;
-    if(e.stun<=0){e.vx+=(Math.cos(a)*speed-e.vx*.82)*dt*.08;e.vy+=(Math.sin(a)*speed-e.vy*.82)*dt*.08}
-    e.x+=e.vx*dt*5;e.y+=e.vy*dt*5;
-    e.trail.unshift({x:e.x,y:e.y});if(e.trail.length>12)e.trail.pop();
-
-    for(const r of ripples){
-      const d=Math.hypot(e.x-r.x,e.y-r.y);
-      if(d<r.r+e.r&&d>r.r-e.r-16&&e.stun<=0){e.stun=55*dt;const push=Math.atan2(e.y-r.y,e.x-r.x);e.vx=Math.cos(push)*5;e.vy=Math.sin(push)*5;state.score+=25*state.chain;state.chain=Math.min(9,state.chain+.15);screenShake=4}
-    }
-    if(dist(e,player)<e.r+player.r&&e.stun<=0){gameOver();return}
-  }
-
-  particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(!p.a){p.vx*=.98;p.vy*=.98}});
-  particles=particles.filter(p=>p.life>0);
-  if(particles.length<70)particles.push(makeParticle(rnd(0,W),rnd(0,H),true));
-
-  state.score+=dt*.07*(1+state.level*.08); state.chain+=(1-state.chain)*.002*dt;
-  ui.score.textContent=Math.floor(state.score).toString().padStart(4,'0');ui.chain.textContent='×'+state.chain.toFixed(1);ui.energy.style.width=state.energy+'%';
+    if(e.kind==='hunter'&&echoes.length&&Math.sin(e.phase)>.15){const echo=echoes[i%echoes.length];tx=echo.x;ty=echo.y}
+    if(e.kind==='weaver'){tx=player.x+Math.cos(e.phase*1.6)*110;ty=player.y+Math.sin(e.phase*1.6)*110}
+    if(e.kind==='ghost'){tx=player.x-Math.cos(e.phase)*140;ty=player.y-Math.sin(e.phase)*140}
+    const a=Math.atan2(ty-e.y,tx-e.x),speed=(e.kind==='ghost'?0.52:e.kind==='weaver'?0.58:0.72)*(1+level*.025);
+    if(e.stun<=0){e.vx+=(Math.cos(a)*speed-e.vx*.82)*dt*.09;e.vy+=(Math.sin(a)*speed-e.vy*.82)*dt*.09}
+    e.x+=e.vx*dt*5;e.y+=e.vy*dt*5;e.trail.unshift({x:e.x,y:e.y});if(e.trail.length>12)e.trail.pop();
+    ripples.forEach(r=>{const d=distance(e,r);if(d<r.r+e.r&&d>r.r-e.r-18&&e.stun<=0){e.stun=50;e.vx=(e.x-r.x)/(d||1)*5;e.vy=(e.y-r.y)/(d||1)*5;score+=25*chain;chain=Math.min(9,chain+.18)}});
+    if(distance(e,player)<e.r+player.r&&e.stun<=0)endGame();
+  });
+  sparks.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.98;p.vy*=.98;p.life-=dt});sparks=sparks.filter(p=>p.life>0);
+  score+=dt*.12*(1+level*.08);chain+=(1-chain)*.002*dt;
+  scoreEl.textContent=Math.floor(score).toString().padStart(4,'0');chainEl.textContent='×'+chain.toFixed(1);
 }
 
-function gameOver(){running=false;screenShake=16;showPhase('SIGNAL LOST','最终完整度 '+Math.floor(state.score),true);setTimeout(()=>{ui.phaseText.textContent='按空格或点击重新折叠';ui.phaseTitle.textContent='再试一次';ui.phase.style.opacity=1;ui.menu.classList.remove('hidden');document.getElementById('tagline').textContent='最终完整度：'+Math.floor(state.score)+' · 记忆链：×'+state.chain.toFixed(1)},700)}
-
-function showPhase(title,text,persist=false){ui.phaseTitle.textContent=title;ui.phaseText.textContent=text;ui.phase.style.opacity=1;if(!persist)setTimeout(()=>ui.phase.style.opacity=0,900)}
-
 function draw(){
-  ctx.save(); if(screenShake>0){ctx.translate(rnd(-screenShake,screenShake),rnd(-screenShake,screenShake));screenShake*=.86;if(screenShake<.2)screenShake=0}
-  ctx.fillStyle='rgba(9,9,26,.32)';ctx.fillRect(-20,-20,W+40,H+40);
-
-  // Procedural topographic interference field
-  ctx.globalAlpha=.16;ctx.lineWidth=.5;
-  for(let y=80;y<H;y+=48){ctx.beginPath();for(let x=-20;x<=W+20;x+=18){const yy=y+Math.sin(x*.012+time*.018+y*.004)*8+Math.sin(x*.025-time*.012)*4;x===-20?ctx.moveTo(x,yy):ctx.lineTo(x,yy)}ctx.strokeStyle='#526889';ctx.stroke()}
-  ctx.globalAlpha=1;
-
-  particles.forEach(p=>{ctx.globalAlpha=p.a?.18:Math.min(1,p.life/p.max);ctx.fillStyle=p.a?'#75adbe':'#67f5d1';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()});ctx.globalAlpha=1;
-
-  ripples.forEach(r=>{ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,7);ctx.strokeStyle='rgba(103,245,209,'+r.life+')';ctx.lineWidth=2*(r.life);ctx.stroke();ctx.beginPath();ctx.arc(r.x,r.y,r.r*.58,0,7);ctx.strokeStyle='rgba(157,135,255,'+(r.life*.5)+')';ctx.stroke()});
-
-  echoes.forEach(e=>{ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.angle);ctx.globalAlpha=e.life/e.max*.16;ctx.fillStyle='#9d87ff';ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(10,10);ctx.lineTo(0,6);ctx.lineTo(-10,10);ctx.closePath();ctx.fill();ctx.restore()});
-
-  entities.forEach(e=>{
-    e.trail.forEach((t,i)=>{ctx.globalAlpha=(1-i/e.trail.length)*.09;ctx.fillStyle=e.kind==='ghost'?'#9d87ff':e.kind==='weaver'?'#ffb45c':'#ff5c7a';ctx.beginPath();ctx.arc(t.x,t.y,Math.max(1,e.r*(1-i/e.trail.length)),0,7);ctx.fill()});ctx.globalAlpha=e.stun>0?.35:1;
-    ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.phase*.25);
-    ctx.strokeStyle=e.kind==='ghost'?'#9d87ff':e.kind==='weaver'?'#ffb45c':'#ff5c7a';ctx.lineWidth=1.2;ctx.shadowBlur=e.stun>0?18:5;ctx.shadowColor=ctx.strokeStyle;
-    ctx.beginPath();if(e.kind==='hunter'){for(let i=0;i<6;i++){let a=i*Math.PI/3,r=e.r;i?ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r):ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r)}ctx.closePath()}else if(e.kind==='weaver'){ctx.rect(-e.r,-e.r,e.r*2,e.r*2)}else{ctx.arc(0,0,e.r,0,7);ctx.moveTo(-e.r*1.7,0);ctx.lineTo(e.r*1.7,0)}ctx.stroke();ctx.restore();ctx.globalAlpha=1;
-  });
-
-  ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.shadowBlur=22;ctx.shadowColor='#67f5d1';ctx.fillStyle='#dffff7';ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-8,-7);ctx.lineTo(-4,0);ctx.lineTo(-8,7);ctx.closePath();ctx.fill();ctx.restore();
-  ctx.restore();
+  ctx.fillStyle='rgba(9,9,26,.38)';ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=.13;ctx.strokeStyle='#526889';ctx.lineWidth=.5;
+  for(let y=75;y<H;y+=48){ctx.beginPath();for(let x=-20;x<W+20;x+=18){const yy=y+Math.sin(x*.012+time*.018)*8+Math.sin(y*.03-time*.01)*4;x===-20?ctx.moveTo(x,yy):ctx.lineTo(x,yy)}ctx.stroke()}ctx.globalAlpha=1;
+  ripples.forEach(r=>{ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,Math.PI*2);ctx.strokeStyle='rgba(103,245,209,'+r.life+')';ctx.lineWidth=2*r.life;ctx.stroke()});
+  echoes.forEach(e=>{ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.a);ctx.globalAlpha=e.life/100*.18;ctx.fillStyle='#9d87ff';ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(10,10);ctx.lineTo(0,6);ctx.lineTo(-10,10);ctx.closePath();ctx.fill();ctx.restore()});
+  enemies.forEach(e=>{e.trail.forEach((t,i)=>{ctx.globalAlpha=(1-i/e.trail.length)*.09;ctx.fillStyle=e.kind==='ghost'?'#9d87ff':e.kind==='weaver'?'#ffb45c':'#ff5c7a';ctx.beginPath();ctx.arc(t.x,t.y,e.r*(1-i/e.trail.length),0,7);ctx.fill()});ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.phase*.25);ctx.strokeStyle=e.kind==='ghost'?'#9d87ff':e.kind==='weaver'?'#ffb45c':'#ff5c7a';ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=8;ctx.beginPath();if(e.kind==='hunter'){for(let i=0;i<6;i++){const a=i*Math.PI/3;i?ctx.lineTo(Math.cos(a)*e.r,Math.sin(a)*e.r):ctx.moveTo(Math.cos(a)*e.r,Math.sin(a)*e.r)}ctx.closePath()}else if(e.kind==='weaver'){ctx.rect(-e.r,-e.r,e.r*2,e.r*2)}else{ctx.arc(0,0,e.r,0,7)}ctx.stroke();ctx.restore();ctx.globalAlpha=1});
+  sparks.forEach(p=>{ctx.globalAlpha=Math.min(1,p.life/20);ctx.fillStyle='#67f5d1';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()});ctx.globalAlpha=1;
+  ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.a);ctx.shadowBlur=22;ctx.shadowColor='#67f5d1';ctx.fillStyle='#dffff7';ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-8,-7);ctx.lineTo(-4,0);ctx.lineTo(-8,7);ctx.closePath();ctx.fill();ctx.restore();
 }
 
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'&&!e.repeat)pulse()});
-addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')release()});
-canvas.addEventListener('pointerdown',e=>{touch.active=true;touch.x=e.clientX;touch.y=e.clientY;if(e.pointerType!=='mouse') pulse()});
-canvas.addEventListener('pointermove',e=>{if(touch.active){touch.x=e.clientX;touch.y=e.clientY}});
-addEventListener('pointerup',()=>{touch.active=false;release()});
-let lastPulse=0;addEventListener('mousedown',e=>{if(e.target===canvas){touch.active=true;touch.x=e.clientX;touch.y=e.clientY}});
-setInterval(()=>{if(hold&&time-lastPulse>14){pulse();hold=false;lastPulse=time}},100);
-document.getElementById('start').addEventListener('click',start);
-resize(); draw();
+addEventListener('keyup',e=>{keys[e.code]=false});
+canvas.addEventListener('pointerdown',e=>{pointer.active=true;pointer.x=e.clientX;pointer.y=e.clientY;if(e.pointerType==='touch')pulse()});
+canvas.addEventListener('pointermove',e=>{if(pointer.active){pointer.x=e.clientX;pointer.y=e.clientY}});
+addEventListener('pointerup',()=>pointer.active=false);
+startBtn.addEventListener('click',()=>{menu.querySelector('h1').innerHTML='ECHOFOLD<span>回响折叠</span>';reset()});
+reset();
+})();
 </script>
 </body>
 </html>
